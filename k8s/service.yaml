@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-svc
+spec:
+  type: LoadBalancer                # AKS creates an Azure load balancer with a public IP
+  selector:
+    app: web                        # sends traffic to pods with this label
+  ports:
+  - port: 80                        # port users call
+    targetPort: 80                  # port inside the container

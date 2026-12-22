@@ -1,0 +1,85 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  azureServiceConnection: 'azure-sc'     # your Azure Resource Manager service connection name
+  rgName: 'rg-demo-vm'
+  acrName: 'acrprojectabc123'               # same as in terraform.tfvars
+  aksName: 'aks-project'
+  imageName: 'myapp'
+  imageTag: '$(Build.BuildId)'               # unique tag for every build
+
+stages:
+# ---------------------------------------------------------------
+# Stage 1: Infrastructure pipeline (Terraform creates RG, ACR, AKS)
+# ---------------------------------------------------------------
+- stage: Infra
+  displayName: 'Terraform - create infrastructure'
+  jobs:
+  - job: terraform
+    steps:
+    - task: AzureCLI@2
+      displayName: 'Terraform init, plan, apply'
+      inputs:
+        azureSubscription: $(azureServiceConnection)
+        scriptType: bash
+        scriptLocation: inlineScript
+        addSpnToEnvironment: true
+        workingDirectory: terraform
+        inlineScript: |
+          export ARM_CLIENT_ID=$servicePrincipalId
+          export ARM_CLIENT_SECRET=$servicePrincipalKey
+          export ARM_TENANT_ID=$tenantId
+          export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+          terraform init
+          terraform plan -out=tfplan
+          terraform apply -auto-approve tfplan
+
+# ---------------------------------------------------------------
+# Stage 2: Application pipeline - build image and push to ACR
+# ---------------------------------------------------------------
+- stage: Build
+  displayName: 'Build and push image to ACR'
+  dependsOn: Infra
+  jobs:
+  - job: build
+    steps:
+    - task: AzureCLI@2
+      displayName: 'Docker build and push'
+      inputs:
+        azureSubscription: $(azureServiceConnection)
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az acr login --name $(acrName)
+          docker build -t $(acrName).azurecr.io/$(imageName):$(imageTag) app/
+          docker push $(acrName).azurecr.io/$(imageName):$(imageTag)
+
+# ---------------------------------------------------------------
+# Stage 3: Deploy the manifests to AKS
+# ---------------------------------------------------------------
+- stage: Deploy
+  displayName: 'Deploy to AKS'
+  dependsOn: Build
+  jobs:
+  - job: deploy
+    steps:
+    - task: AzureCLI@2
+      displayName: 'kubectl apply'
+      inputs:
+        azureSubscription: $(azureServiceConnection)
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          az aks get-credentials -g $(rgName) -n $(aksName) --overwrite-existing
+          sed -i "s|__ACR_LOGIN_SERVER__|$(acrName).azurecr.io|g; s|__TAG__|$(imageTag)|g" k8s/deployment.yaml
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          kubectl rollout status deployment/web --timeout=180s
+          kubectl get pods
+          kubectl get svc web-svc

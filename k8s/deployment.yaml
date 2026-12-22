@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 2                       # keep 2 pods running always
+  selector:
+    matchLabels:
+      app: web                      # the deployment manages pods with this label
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: __ACR_LOGIN_SERVER__/myapp:__TAG__   # the pipeline replaces these two values
+        ports:
+        - containerPort: 80
+        resources:
+          requests:                 # needed later if you add HPA
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
