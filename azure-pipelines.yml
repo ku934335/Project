@@ -8,7 +8,7 @@ pool:
 
 variables:
   azureServiceConnection: 'azure-sc'     # your Azure Resource Manager service connection name
-  rgName: 'rg-demo-vm'
+  rgName: 'rg-demo'
   acrName: 'acrprojectabc123'               # same as in terraform.tfvars
   aksName: 'aks-project'
   imageName: 'myapp'
