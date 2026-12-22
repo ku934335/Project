@@ -12,7 +12,7 @@ terraform {
   # This storage account must already exist (you created one in your practice).
   backend "azurerm" {
     resource_group_name  = "rg-tfstate"          # change to your state RG
-    storage_account_name = "sttfstate12345"      # change to your state storage account
+    storage_account_name = "sttfstatehitech15983"      # change to your state storage account
     container_name       = "tfstate"
     key                  = "project.tfstate"
   }
