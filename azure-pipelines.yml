@@ -23,6 +23,9 @@ stages:
   jobs:
   - job: terraform
     steps:
+    - task: TerraformInstaller@1
+      inputs:
+       terraformVersion: 'latest'
     - task: AzureCLI@2
       displayName: 'Terraform init, plan, apply'
       inputs:
